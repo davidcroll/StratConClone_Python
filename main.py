@@ -48,6 +48,9 @@ def main():
     # Validate difficulty
     difficulty = max(1, min(15, args.difficulty))
 
+    # Set game mode (affects available unit types)
+    constants.set_game_mode(args.mode)
+
     # Set map size
     if args.size == "small":
         constants.MAP_WIDTH = 48

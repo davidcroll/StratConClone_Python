@@ -85,6 +85,12 @@ class Unit:
     def is_battleship(self):
         return self.type_id == 7
 
+    def is_helicopter(self):
+        return self.type_id == 8
+
+    def is_artillery(self):
+        return self.type_id == 9
+
     def is_sea_vessel(self):
         return self.type.is_sea_vessel
 

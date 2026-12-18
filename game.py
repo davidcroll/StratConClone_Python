@@ -603,10 +603,35 @@ class Game:
         """Get player units that still have moves."""
         return self.unit_list.get_units_with_moves(player_id)
 
+    def _helicopter_on_safe_ground(self, unit):
+        """Check if a helicopter is on land, a carrier, or in a city (no fuel use)."""
+        if not unit.is_helicopter():
+            return False
+        # On land
+        if self.map.is_land(unit.x, unit.y):
+            return True
+        # In a city
+        city = self.city_list.get_city_at(unit.x, unit.y)
+        if city:
+            return True
+        # On a friendly carrier
+        if unit.is_cargo():
+            parent = self.unit_list.get(unit.is_cargo_of)
+            if parent and parent.is_carrier():
+                return True
+        # Adjacent to (on top of) a friendly carrier
+        carrier = self.unit_list.get_first_player_carrier_at(unit.player_id, unit.x, unit.y)
+        if carrier:
+            return True
+        return False
+
     def skip_unit(self, unit):
         """Skip a unit's remaining moves."""
         unit.moves_left = 0
         if unit.can_fly():
+            # Helicopters on safe ground don't use fuel when staying overnight
+            if self.game_mode == "4.0" and self._helicopter_on_safe_ground(unit):
+                return
             if unit.use_fuel():
                 self.kill_unit(unit)
 
@@ -614,6 +639,9 @@ class Game:
         """Put a unit to sleep."""
         unit.sleep()
         if unit.can_fly():
+            # Helicopters on safe ground don't use fuel when staying overnight
+            if self.game_mode == "4.0" and self._helicopter_on_safe_ground(unit):
+                return
             if unit.use_fuel():
                 self.kill_unit(unit)
 

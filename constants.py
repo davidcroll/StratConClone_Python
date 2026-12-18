@@ -22,8 +22,12 @@ UNIT_DESTROYER = 4
 UNIT_SUBMARINE = 5
 UNIT_CARRIER = 6
 UNIT_BATTLESHIP = 7
+UNIT_HELICOPTER = 8
+UNIT_ARTILLERY = 9
 
-NUM_UNIT_TYPES = 8
+NUM_UNIT_TYPES_CLASSIC = 8
+NUM_UNIT_TYPES_4_0 = 10
+NUM_UNIT_TYPES = NUM_UNIT_TYPES_CLASSIC  # Default to classic
 
 # Task status codes
 TASK_ACTIVE = 0
@@ -106,7 +110,7 @@ class UnitType:
 # Original Strategic Conquest 3.01 unit stats
 # (no Artillery, no Helicopters - those were added in 4.0)
 # Format: (id, name, days, strength, range, captures, land, water, moves, fuel, sea_vessel, aircraft, bombable, sprite)
-UNIT_TYPES = [
+UNIT_TYPES_CLASSIC = [
     UnitType(UNIT_TANK, "Tank", 4, 2, 1, True, True, False, 1, -1,
              False, False, True, "tank"),
     UnitType(UNIT_FIGHTER, "Fighter", 6, 1, 1, False, True, True, 20, 20,
@@ -124,6 +128,28 @@ UNIT_TYPES = [
     UnitType(UNIT_BATTLESHIP, "Battleship", 20, 18, 1, False, False, True, 3, -1,
              True, False, True, "battleship"),
 ]
+
+# Strategic Conquest 4.0 adds Helicopter and Artillery
+UNIT_TYPES_4_0 = UNIT_TYPES_CLASSIC + [
+    UnitType(UNIT_HELICOPTER, "Helicopter", 8, 1, 1, False, True, True, 10, 10,
+             False, True, False, "helicopter"),
+    UnitType(UNIT_ARTILLERY, "Artillery", 4, 1, 3, False, True, False, 1, -1,
+             False, False, True, "artillery"),
+]
+
+# Default to classic for backward compatibility
+UNIT_TYPES = UNIT_TYPES_CLASSIC
+
+
+def set_game_mode(mode):
+    """Set the active unit type list based on game mode."""
+    global UNIT_TYPES, NUM_UNIT_TYPES
+    if mode == "4.0":
+        UNIT_TYPES = UNIT_TYPES_4_0
+        NUM_UNIT_TYPES = NUM_UNIT_TYPES_4_0
+    else:
+        UNIT_TYPES = UNIT_TYPES_CLASSIC
+        NUM_UNIT_TYPES = NUM_UNIT_TYPES_CLASSIC
 
 
 def get_unit_type(type_id):

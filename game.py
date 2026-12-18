@@ -361,6 +361,8 @@ class Game:
                 cargo_unit = self.unit_list.get(cargo_id)
                 if cargo_unit:
                     cargo_unit.set_position(next_x, next_y)
+            # Wake cargo if transport is now adjacent to land
+            self.wake_cargo_if_adjacent_to_land(unit)
 
         return unit.is_alive() and unit.moves_left > 0
 
@@ -426,6 +428,83 @@ class Game:
 
         self.log(f"{unit.type.name} loaded onto {carrier.type.name}")
         return True
+
+    def disembark_cargo(self, carrier, target_x, target_y):
+        """Disembark a land unit (tank) from a transport to an adjacent land cell.
+
+        Fighters on carriers don't disembark — they just take off by moving.
+        Returns the disembarked unit, or None if not possible.
+        """
+        if not carrier.has_cargo():
+            return None
+
+        # Check target is adjacent
+        if max(abs(target_x - carrier.x), abs(target_y - carrier.y)) != 1:
+            return None
+
+        # Only land units (tanks) disembark; fighters just fly away
+        for cargo_id in list(carrier.cargo):
+            unit = self.unit_list.get(cargo_id)
+            if not unit or not unit.is_alive():
+                continue
+
+            # Only land-only units (tanks) disembark
+            if not unit.type.moves_on_land or unit.type.moves_on_water:
+                continue
+
+            # Tanks can only disembark onto land
+            if not self.map.is_land(target_x, target_y):
+                continue
+
+            # Temporarily restore moves for validation (cargo units have 0)
+            saved_moves = unit.moves_left
+            unit.moves_left = 1
+            valid = self._validate_move(unit, target_x, target_y)
+            unit.moves_left = saved_moves
+            if not valid:
+                continue
+
+            # Remove from cargo
+            carrier.remove_cargo(unit.id)
+            unit.is_cargo_of = -1
+            unit.set_position(target_x, target_y)
+            unit.wake()
+            unit.moves_left = 0  # Disembarking uses all remaining moves
+            unit.move_to_x = -1
+            unit.move_to_y = -1
+            unit.island_id = self.map.get_island_id_at(target_x, target_y)
+
+            self.players[unit.player_id].clear_fog_around(target_x, target_y, FOG_RADIUS, MAP_WIDTH, MAP_HEIGHT)
+            self.log(f"{unit.type.name} disembarked from {carrier.type.name} at ({target_x},{target_y})")
+            return unit
+
+        return None
+
+    def wake_cargo_if_adjacent_to_land(self, transport):
+        """Wake sleeping cargo units when a transport is adjacent to land."""
+        if not transport.has_cargo():
+            return
+
+        # Check if any adjacent cell is land
+        adjacent_to_land = False
+        for dx in [-1, 0, 1]:
+            for dy in [-1, 0, 1]:
+                if dx == 0 and dy == 0:
+                    continue
+                nx, ny = transport.x + dx, transport.y + dy
+                if 0 <= nx < self.map.width and 0 <= ny < self.map.height:
+                    if self.map.is_land(nx, ny):
+                        adjacent_to_land = True
+                        break
+            if adjacent_to_land:
+                break
+
+        if adjacent_to_land:
+            for cargo_id in list(transport.cargo):
+                unit = self.unit_list.get(cargo_id)
+                if unit and unit.is_alive() and unit.is_asleep():
+                    unit.wake()
+                    self.log(f"{unit.type.name} woke up — transport adjacent to land")
 
     # --- City events ---
 

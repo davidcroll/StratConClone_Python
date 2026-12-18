@@ -223,8 +223,25 @@ class GameUI:
                 return
 
             if right_click:
-                # Right click - move selected unit or disembark tanks from transport
+                # Right click - move, disembark, or ranged attack
                 if self.selected_unit:
+                    # Check for ranged attack (artillery with range > 1)
+                    attack_range = self.selected_unit.type.attack_range
+                    dist = max(abs(cell_x - self.selected_unit.x),
+                               abs(cell_y - self.selected_unit.y))
+                    if attack_range > 1 and 0 < dist <= attack_range:
+                        # Check for enemy unit at target
+                        enemy_units = self.game.unit_list.get_enemy_units_at(
+                            self.selected_unit.player_id, cell_x, cell_y
+                        )
+                        if enemy_units and self.selected_unit.attacks_left > 0:
+                            target = enemy_units[0]
+                            result = self.game.combat.attack_unit(
+                                self.selected_unit, target, self.game
+                            )
+                            self.game_message = result['message']
+                            return
+
                     # Check if selected unit is a transport with tank cargo
                     # and the target is an adjacent land cell - if so, disembark
                     if (self.selected_unit.has_cargo()

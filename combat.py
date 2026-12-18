@@ -49,6 +49,11 @@ class CombatSystem:
                 game.kill_unit(attacker)
                 return result
 
+        # Artillery cannot fire from a transport
+        if attacker.is_artillery() and attacker.is_cargo():
+            result['message'] = "Artillery cannot fire from a transport!"
+            return result
+
         # Calculate success probability
         # factor = 2 + defender_strength - attacker_strength (min 1)
         factor = 2 + defender.strength - attacker.strength
@@ -74,13 +79,15 @@ class CombatSystem:
             else:
                 result['message'] = f"{attacker.type.name} hit {defender.type.name} (str={defender.strength})"
         else:
-            # Attack failed - 50% chance attacker loses strength
+            # Attack failed
             result['message'] = f"{attacker.type.name} attack failed"
-            if self.rng.randint(1, 2) == 1:
-                if attacker.reduce_strength():
-                    result['attacker_destroyed'] = True
-                    game.kill_unit(attacker)
-                    result['message'] += f" - {attacker.type.name} destroyed!"
+            # Artillery attacks from distance - no return damage
+            if not attacker.is_artillery():
+                if self.rng.randint(1, 2) == 1:
+                    if attacker.reduce_strength():
+                        result['attacker_destroyed'] = True
+                        game.kill_unit(attacker)
+                        result['message'] += f" - {attacker.type.name} destroyed!"
 
         return result
 

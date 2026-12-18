@@ -39,11 +39,17 @@ def main():
     parser.add_argument("--size", type=str, default="medium",
                         choices=["small", "medium", "large"],
                         help="Map size (default: medium)")
+    parser.add_argument("--mode", type=str, default="classic",
+                        choices=["classic", "4.0"],
+                        help="Game mode: classic (3.01) or 4.0 (default: classic)")
 
     args = parser.parse_args()
 
     # Validate difficulty
     difficulty = max(1, min(15, args.difficulty))
+
+    # Set game mode (affects available unit types)
+    constants.set_game_mode(args.mode)
 
     # Set map size
     if args.size == "small":
@@ -62,6 +68,7 @@ def main():
     print(f"  Map size: {constants.MAP_WIDTH}x{constants.MAP_HEIGHT} ({args.size})")
     print(f"  AI Difficulty: {difficulty}/15")
     print(f"  Human Player: {args.player}")
+    print(f"  Game Mode: {args.mode}")
     if args.seed:
         print(f"  Seed: {args.seed}")
     print()
@@ -69,7 +76,7 @@ def main():
     print()
 
     # Create game
-    game = Game(seed=args.seed, ai_difficulty=difficulty, human_player=args.player)
+    game = Game(seed=args.seed, ai_difficulty=difficulty, human_player=args.player, game_mode=args.mode)
 
     # Override map dimensions if needed
     if args.size != "medium":

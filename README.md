@@ -1,12 +1,16 @@
 # StratConClone_Python
 
-A Strategic Conquest 3.01 clone — a standalone Python/pygame rebuild of the classic 1984 Mac game **Strategic Conquest** version 3.01, originally by Peter Merrill (PBI Software / Delta Tao Software).
+A Strategic Conquest clone — a standalone Python/pygame rebuild of the classic 1984 Mac game **Strategic Conquest**, originally by Peter Merrill (PBI Software / Delta Tao Software).
+
+Supports two game modes:
+- **Classic 3.01**: Original 8 units, any adjacent unit detects submarines
+- **Version 4.0**: Adds Helicopters and Artillery, destroyers-only submarine detection
 
 ## About the Game
 
 Strategic Conquest is a turn-based strategy game based on the wargame *Empire*. The world is divided into islands containing cities that produce military units. The objective is to conquer all enemy cities.
 
-Version 3.01 features 8 unit types (Artillery and Helicopters were added in version 4.0 and are NOT included here):
+### Classic 3.01 Units (8 types)
 
 | Unit | Days | Strength | Range | Moves/Turn | Fuel | Notes |
 |------|------|----------|-------|------------|------|-------|
@@ -18,6 +22,13 @@ Version 3.01 features 8 unit types (Artillery and Helicopters were added in vers
 | Submarine | 8 | 3 | 1 | 3 | - | Stealthy, hidden from non-destroyers |
 | Carrier | 10 | 12 | 1 | 3 | - | Carries fighters, high strength |
 | Battleship | 20 | 18 | 1 | 3 | - | Most powerful ship |
+
+### Version 4.0 Additional Units
+
+| Unit | Days | Strength | Range | Moves/Turn | Fuel | Notes |
+|------|------|----------|-------|------------|------|-------|
+| Helicopter | 8 | 1 | 1 | 10 | 10 | Attack aircraft, strong vs ground/subs, weak vs fighters. No fuel use when overnight on land/carrier/city. Carrier-based. |
+| Artillery | 4 | 1 | 3 | 1 | - | Slow but bombards from 3 squares away. No return damage. Cannot fire from transports. |
 
 ## Installation
 
@@ -44,6 +55,7 @@ Or use the launcher script:
 --seed S         Random seed for map generation
 --player 1|2     Which player is human (default: 1)
 --size SIZE      Map size: small (48x32), medium (96x64), large (124x96)
+--mode MODE      Game mode: classic (3.01) or 4.0 (default: classic)
 ```
 
 ### Examples

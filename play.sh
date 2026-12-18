@@ -11,9 +11,22 @@ fi
 
 echo ""
 echo "========================================"
-echo "  STRATEGIC CONQUEST 3.01 - Setup"
+echo "  STRATEGIC CONQUEST - Setup"
 echo "========================================"
 echo ""
+
+# Game mode
+echo "Game mode:"
+echo "  1) Classic 3.01 (original rules, any unit detects subs)"
+echo "  2) Version 4.0  (destroyers only detect subs, more units coming)"
+while true; do
+    read -p "Choose (1-2, default 1): " input
+    case ${input:-1} in
+        1) mode="classic"; break;;
+        2) mode="4.0"; break;;
+        *) echo "Please enter 1 or 2.";;
+    esac
+done
 
 # AI Difficulty
 while true; do
@@ -57,7 +70,7 @@ echo ""
 read -p "Random seed (press Enter for random): " seed
 
 # Build command
-cmd="python3 main.py --difficulty $difficulty --size $size --player $player"
+cmd="python3 main.py --difficulty $difficulty --size $size --player $player --mode $mode"
 if [ -n "$seed" ]; then
     cmd="$cmd --seed $seed"
 fi

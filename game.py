@@ -22,12 +22,13 @@ from ai import AI
 class Game:
     """Main game state and logic."""
 
-    def __init__(self, seed=None, ai_difficulty=5, human_player=1):
+    def __init__(self, seed=None, ai_difficulty=5, human_player=1, game_mode="classic"):
         self.seed = seed
         self.rng = random.Random(seed)
         self.day_number = 1
         self.state = STATE_SETUP
         self.winner = None
+        self.game_mode = game_mode  # "classic" (3.01) or "4.0"
         self.message_log = []
         self.current_player_id = PLAYER_1
         self.human_player_id = human_player
@@ -602,10 +603,35 @@ class Game:
         """Get player units that still have moves."""
         return self.unit_list.get_units_with_moves(player_id)
 
+    def _helicopter_on_safe_ground(self, unit):
+        """Check if a helicopter is on land, a carrier, or in a city (no fuel use)."""
+        if not unit.is_helicopter():
+            return False
+        # On land
+        if self.map.is_land(unit.x, unit.y):
+            return True
+        # In a city
+        city = self.city_list.get_city_at(unit.x, unit.y)
+        if city:
+            return True
+        # On a friendly carrier
+        if unit.is_cargo():
+            parent = self.unit_list.get(unit.is_cargo_of)
+            if parent and parent.is_carrier():
+                return True
+        # Adjacent to (on top of) a friendly carrier
+        carrier = self.unit_list.get_first_player_carrier_at(unit.player_id, unit.x, unit.y)
+        if carrier:
+            return True
+        return False
+
     def skip_unit(self, unit):
         """Skip a unit's remaining moves."""
         unit.moves_left = 0
         if unit.can_fly():
+            # Helicopters on safe ground don't use fuel when staying overnight
+            if self.game_mode == "4.0" and self._helicopter_on_safe_ground(unit):
+                return
             if unit.use_fuel():
                 self.kill_unit(unit)
 
@@ -613,6 +639,9 @@ class Game:
         """Put a unit to sleep."""
         unit.sleep()
         if unit.can_fly():
+            # Helicopters on safe ground don't use fuel when staying overnight
+            if self.game_mode == "4.0" and self._helicopter_on_safe_ground(unit):
+                return
             if unit.use_fuel():
                 self.kill_unit(unit)
 
@@ -641,13 +670,19 @@ class Game:
 
             # Check if in fog
             if player.is_fogged(unit.x, unit.y):
-                # Submarines are hidden unless adjacent to a destroyer
                 if unit.is_submarine():
-                    # Check if any friendly destroyer is adjacent
                     detected = False
                     for friendly in self.unit_list.get_player_units(player_id):
-                        if friendly.is_destroyer():
-                            if max(abs(friendly.x - unit.x), abs(friendly.y - unit.y)) <= 1:
+                        dist = max(abs(friendly.x - unit.x), abs(friendly.y - unit.y))
+                        if dist > 1:
+                            continue
+                        if self.game_mode == "classic":
+                            # Classic 3.01: any adjacent unit detects submarines
+                            detected = True
+                            break
+                        else:
+                            # 4.0: only destroyers detect submarines
+                            if friendly.is_destroyer():
                                 detected = True
                                 break
                     if not detected:

@@ -427,6 +427,57 @@ class Game:
         self.log(f"{unit.type.name} loaded onto {carrier.type.name}")
         return True
 
+    def disembark_cargo(self, carrier, target_x, target_y):
+        """Disembark a cargo unit from a transport/carrier to an adjacent cell.
+
+        Returns the disembarked unit, or None if not possible.
+        """
+        if not carrier.has_cargo():
+            return None
+
+        # Check target is adjacent
+        if max(abs(target_x - carrier.x), abs(target_y - carrier.y)) != 1:
+            return None
+
+        # Find first cargo unit that can move to the target
+        for cargo_id in list(carrier.cargo):
+            unit = self.unit_list.get(cargo_id)
+            if not unit or not unit.is_alive():
+                continue
+
+            # Tanks disembark onto land, fighters onto any cell
+            if unit.type.moves_on_land and not unit.type.moves_on_water:
+                if not self.map.is_land(target_x, target_y):
+                    continue
+
+            # Temporarily restore moves for validation (cargo units have 0)
+            saved_moves = unit.moves_left
+            unit.moves_left = 1
+            valid = self._validate_move(unit, target_x, target_y)
+            unit.moves_left = saved_moves
+            if not valid:
+                continue
+
+            # Remove from cargo
+            carrier.remove_cargo(unit.id)
+            unit.is_cargo_of = -1
+            unit.set_position(target_x, target_y)
+            unit.wake()
+            unit.moves_left = 0  # Disembarking uses all remaining moves
+            unit.move_to_x = -1
+            unit.move_to_y = -1
+
+            if self.map.is_land(target_x, target_y):
+                unit.island_id = self.map.get_island_id_at(target_x, target_y)
+            else:
+                unit.island_id = self.map.get_island_id_next_to(target_x, target_y)
+
+            self.players[unit.player_id].clear_fog_around(target_x, target_y, FOG_RADIUS, MAP_WIDTH, MAP_HEIGHT)
+            self.log(f"{unit.type.name} disembarked from {carrier.type.name} at ({target_x},{target_y})")
+            return unit
+
+        return None
+
     # --- City events ---
 
     def on_city_captured(self, city, new_owner, old_owner):

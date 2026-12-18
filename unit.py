@@ -156,10 +156,9 @@ class Unit:
         """Use fuel for aircraft. Returns True if unit crashed."""
         if not self.can_fly():
             return False
-        if self.fuel > 0:
-            self.fuel -= 1
-        if self.fuel <= 0:
-            return True  # Crashed
+        self.fuel -= 1
+        if self.fuel < 0:
+            return True  # Crashed (only if fuel goes negative)
         return False
 
     def refuel(self):

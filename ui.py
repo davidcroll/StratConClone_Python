@@ -78,6 +78,9 @@ class GameUI:
         self.running = True
         self.fullscreen = True
 
+        # Production button rectangles, populated during _draw_sidebar
+        self.production_buttons = []
+
     def _load_sprites(self):
         """Load all sprite images."""
         sprite_names = ["sea", "land", "city0", "city1", "city2"]
@@ -241,20 +244,22 @@ class GameUI:
 
     def _handle_sidebar_click(self, sx, sy):
         """Handle clicks in the sidebar (city production selection)."""
-        if self.selected_city and self.selected_city.player_id == self.game.human_player_id:
-            # Production buttons start at y=200, each button is 30px tall
-            button_start_y = 200
-            button_height = 30
-            idx = (sy - button_start_y) // button_height
-            if 0 <= idx < NUM_UNIT_TYPES:
-                # Check if this unit type can be built here
+        if not self.selected_city or self.selected_city.player_id != self.game.human_player_id:
+            return
+
+        # Convert to absolute screen coordinates
+        abs_x = self.map_width_px + sx
+        abs_y = sy
+
+        for rect, idx, can_build in self.production_buttons:
+            if rect.collidepoint(abs_x, abs_y):
                 ut = UNIT_TYPES[idx]
-                is_port = self.game.city_list.is_port_city(self.selected_city, self.game.map)
-                if ut.is_sea_vessel and not is_port:
+                if not can_build:
                     self.game_message = f"{ut.name} can only be built at port cities!"
                     return
                 self.game.set_city_production(self.selected_city, idx)
                 self.game_message = f"{self.selected_city.get_production_name()} production set."
+                return
 
     def _select_at(self, cell_x, cell_y):
         """Select a unit or city at the given position."""
@@ -316,7 +321,7 @@ class GameUI:
             self.game_message = self.selected_unit.get_display_info()
         else:
             self.selected_unit = None
-            self.game_message = "No units with moves left. Press E to end turn."
+            self.game_message = "No units with moves left."
 
     def _end_turn(self):
         """End the human player's turn and process AI turns."""
@@ -381,6 +386,18 @@ class GameUI:
         # Check game over
         if self.game.state == STATE_GAME_OVER and not self.game_over:
             self.game_over = True
+            return
+
+        # Auto-end turn if no units have moves left (but don't auto-end if all units are asleep)
+        if self.game.state == STATE_PLAYING and not self.game_over:
+            units_with_moves = self.game.get_player_units_with_moves(player_id)
+            if not units_with_moves:
+                # Check if there are any awake units at all (to avoid infinite loop when all asleep)
+                all_units = self.game.unit_list.get_player_units(player_id)
+                awake_units = [u for u in all_units if u.is_alive() and not u.is_asleep() and not u.is_cargo()]
+                if awake_units:
+                    self.game_message = "No moves left. Ending turn automatically..."
+                    self._end_turn()
 
     def _draw(self):
         """Draw the game."""
@@ -469,6 +486,18 @@ class GameUI:
                         text = self.font_small.render(str(draw_unit.cargo_count()), True, (0, 255, 0))
                         self.screen.blit(text, (px + 2, py + 2))
 
+                    # Draw red triangle for player units with moves left
+                    if (draw_unit.player_id == self.game.human_player_id
+                            and draw_unit.moves_left > 0
+                            and not draw_unit.is_asleep()):
+                        tri_x = px + CELL_SIZE - 10
+                        tri_y = py + CELL_SIZE - 10
+                        pygame.draw.polygon(self.screen, (255, 50, 50), [
+                            (tri_x, tri_y),
+                            (tri_x + 8, tri_y),
+                            (tri_x, tri_y - 8)
+                        ])
+
                 # Highlight selected unit
                 if self.selected_unit and self.selected_unit.x == map_x and self.selected_unit.y == map_y:
                     pygame.draw.rect(self.screen, COLOR_SELECTED, (px, py, CELL_SIZE, CELL_SIZE), 2)
@@ -490,6 +519,7 @@ class GameUI:
     def _draw_sidebar(self):
         """Draw the sidebar with game information."""
         sx = self.map_width_px
+        self.production_buttons = []
         pygame.draw.rect(self.screen, COLOR_UI_BG, (sx, 0, self.sidebar_width, self.map_height_px))
         pygame.draw.line(self.screen, COLOR_GRID, (sx, 0), (sx, self.map_height_px), 2)
 
@@ -574,12 +604,15 @@ class GameUI:
                 y += 20
 
                 is_port = self.game.city_list.is_port_city(c, self.game.map)
-                for ut in UNIT_TYPES:
+                self.production_buttons = []
+                for idx, ut in enumerate(UNIT_TYPES):
                     can_build = not ut.is_sea_vessel or is_port
                     color = COLOR_UI_FG if can_build else (80, 80, 80)
                     prefix = "> " if c.production_type_id == ut.type_id else "  "
                     text = self.font_small.render(f"{prefix}{ut.name} ({ut.days_to_produce}d)", True, color)
                     self.screen.blit(text, (sx + 10, y))
+                    btn_rect = pygame.Rect(sx + 5, y - 2, self.sidebar_width - 10, 22)
+                    self.production_buttons.append((btn_rect, idx, can_build))
                     y += 22
 
 

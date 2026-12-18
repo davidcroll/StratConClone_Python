@@ -223,10 +223,10 @@ class GameUI:
                 return
 
             if right_click:
-                # Right click - move selected unit or disembark cargo
+                # Right click - move selected unit or disembark tanks from transport
                 if self.selected_unit:
-                    # Check if selected unit is a transport/carrier with cargo
-                    # and the target is adjacent - if so, disembark
+                    # Check if selected unit is a transport with tank cargo
+                    # and the target is an adjacent land cell - if so, disembark
                     if (self.selected_unit.has_cargo()
                             and max(abs(cell_x - self.selected_unit.x),
                                     abs(cell_y - self.selected_unit.y)) == 1):
@@ -236,7 +236,7 @@ class GameUI:
                         if disembarked:
                             self.game_message = f"{disembarked.type.name} disembarked at ({cell_x},{cell_y})"
                             return
-                    # Normal move order
+                    # Normal move order (fighters on carriers just fly away)
                     if self.selected_unit.moves_left > 0:
                         self.selected_unit.move_to_x = cell_x
                         self.selected_unit.move_to_y = cell_y
@@ -299,7 +299,9 @@ class GameUI:
 
         # Check for player units first
         units = self.game.unit_list.get_player_units_at(player_id, cell_x, cell_y)
-        visible_units = [u for u in units if not u.is_cargo()]
+        # Include cargo fighters (they can take off from carriers)
+        # but exclude cargo tanks (they disembark via transport right-click)
+        visible_units = [u for u in units if not u.is_cargo() or u.is_fighter()]
 
         # Check for city at this position
         city = self.game.city_list.get_city_at(cell_x, cell_y)
@@ -403,7 +405,10 @@ class GameUI:
 
         # Process movement for units with move orders
         for unit in self.game.unit_list.get_player_units(player_id):
-            if not unit.is_alive() or unit.is_asleep() or unit.is_cargo():
+            if not unit.is_alive() or unit.is_asleep():
+                continue
+            # Skip cargo units except fighters (which can take off from carriers)
+            if unit.is_cargo() and not unit.is_fighter():
                 continue
 
             if unit.move_to_x >= 0 and unit.move_to_y >= 0 and unit.moves_left > 0:

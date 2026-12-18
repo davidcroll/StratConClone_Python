@@ -74,7 +74,10 @@ python main.py --player 2
 | C | Center viewport on selected unit |
 | Arrow keys | Scroll map |
 | H / F1 | Toggle help |
+| F11 | Toggle fullscreen |
 | ESC | Deselect / Quit |
+
+The game starts in fullscreen mode. A compact controls reference is always visible at the bottom of the window.
 
 ## Game Rules
 

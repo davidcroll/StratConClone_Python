@@ -39,13 +39,17 @@ class GameUI:
         self.map_width_px = VIEWPORT_WIDTH * CELL_SIZE
         self.map_height_px = VIEWPORT_HEIGHT * CELL_SIZE
         self.sidebar_width = 280
-        self.message_height = 100
+        self.message_height = 140
 
         self.window_width = self.map_width_px + self.sidebar_width
         self.window_height = self.map_height_px + self.message_height
 
-        self.screen = pygame.display.set_mode((self.window_width, self.window_height))
+        self.screen = pygame.display.set_mode(
+            (self.window_width, self.window_height),
+            pygame.FULLSCREEN | pygame.SCALED
+        )
         pygame.display.set_caption("Strategic Conquest 3.01")
+        pygame.mouse.set_visible(True)
 
         self.font_small = pygame.font.Font(None, 20)
         self.font_medium = pygame.font.Font(None, 24)
@@ -72,6 +76,7 @@ class GameUI:
 
         self.clock = pygame.time.Clock()
         self.running = True
+        self.fullscreen = True
 
     def _load_sprites(self):
         """Load all sprite images."""
@@ -90,6 +95,15 @@ class GameUI:
                 surf = pygame.Surface((CELL_SIZE, CELL_SIZE))
                 surf.fill((100, 100, 100))
                 self.sprites[name] = surf
+
+    def _toggle_fullscreen(self):
+        """Toggle between fullscreen and windowed mode."""
+        self.fullscreen = not self.fullscreen
+        flags = pygame.FULLSCREEN | pygame.SCALED if self.fullscreen else 0
+        self.screen = pygame.display.set_mode(
+            (self.window_width, self.window_height), flags
+        )
+        pygame.mouse.set_visible(True)
 
     def _center_on_player(self):
         """Center viewport on the human player's first city."""
@@ -138,6 +152,9 @@ class GameUI:
 
         elif key == pygame.K_h or key == pygame.K_F1:
             self.show_help = not self.show_help
+
+        elif key == pygame.K_F11:
+            self._toggle_fullscreen()
 
         elif key == pygame.K_n:
             # Skip selected unit
@@ -565,26 +582,7 @@ class GameUI:
                     self.screen.blit(text, (sx + 10, y))
                     y += 22
 
-        # Controls help
-        y = self.map_height_px - 180
-        text = self.font_small.render("Controls:", True, COLOR_UI_FG)
-        self.screen.blit(text, (sx + 10, y))
-        y += 20
-        controls = [
-            "Left-click: Select unit/city",
-            "Right-click: Move to position",
-            "Drag: Set move destination",
-            "TAB: Next unit",
-            "N: Skip  S: Sleep  W: Wake all",
-            "E: End turn",
-            "Arrows: Scroll map",
-            "C: Center on unit",
-            "H/F1: Help  ESC: Quit",
-        ]
-        for line in controls:
-            text = self.font_small.render(line, True, (160, 160, 160))
-            self.screen.blit(text, (sx + 10, y))
-            y += 18
+
 
     def _draw_message_area(self):
         """Draw the message area at the bottom."""
@@ -594,14 +592,24 @@ class GameUI:
 
         # Current message
         text = self.font_medium.render(self.game_message, True, COLOR_UI_FG)
-        self.screen.blit(text, (10, my + 10))
+        self.screen.blit(text, (10, my + 8))
 
         # Recent log messages
-        y = my + 40
-        for msg in self.game.message_log[-3:]:
+        y = my + 36
+        for msg in self.game.message_log[-2:]:
             text = self.font_small.render(msg, True, (140, 140, 140))
             self.screen.blit(text, (10, y))
             y += 18
+
+        # Controls reference at the very bottom
+        controls_y = my + self.message_height - 40
+        pygame.draw.line(self.screen, COLOR_GRID, (0, controls_y - 4), (self.window_width, controls_y - 4), 1)
+        line1 = "L-click: Select  R-click: Move  TAB: Next unit  E: End turn  Arrows: Scroll  H: Help"
+        line2 = "N: Skip  S: Sleep  W: Wake all  C: Center  ESC: Deselect/Quit"
+        text = self.font_small.render(line1, True, (120, 120, 130))
+        self.screen.blit(text, (10, controls_y))
+        text = self.font_small.render(line2, True, (120, 120, 130))
+        self.screen.blit(text, (10, controls_y + 18))
 
     def _draw_help(self):
         """Draw the help overlay."""

@@ -81,6 +81,9 @@ class GameUI:
         # Production button rectangles, populated during _draw_sidebar
         self.production_buttons = []
 
+        # Mouse position on map (cell coordinates), None if outside map
+        self.mouse_map_cell = None
+
     def _load_sprites(self):
         """Load all sprite images."""
         sprite_names = ["sea", "land", "city0", "city1", "city2"]
@@ -142,6 +145,7 @@ class GameUI:
                     self._handle_click(event.pos, True)
 
             elif event.type == pygame.MOUSEMOTION:
+                self._update_mouse_map_cell(event.pos)
                 if event.buttons[0]:  # Left button dragged
                     self._handle_drag(event.pos)
 
@@ -231,6 +235,17 @@ class GameUI:
         # Check if click is in sidebar (city production)
         elif mx >= self.map_width_px and my < self.map_height_px:
             self._handle_sidebar_click(mx - self.map_width_px, my)
+
+    def _update_mouse_map_cell(self, pos):
+        """Update the tracked mouse cell position."""
+        mx, my = pos
+        if mx < self.map_width_px and my < self.map_height_px:
+            cell_x = self.viewport_x + mx // CELL_SIZE
+            cell_y = self.viewport_y + my // CELL_SIZE
+            if cell_x < MAP_WIDTH and cell_y < MAP_HEIGHT:
+                self.mouse_map_cell = (cell_x, cell_y)
+                return
+        self.mouse_map_cell = None
 
     def _handle_drag(self, pos):
         """Handle mouse drag for movement."""
@@ -515,6 +530,23 @@ class GameUI:
             pygame.draw.line(self.screen, COLOR_GRID, (x * CELL_SIZE, 0), (x * CELL_SIZE, self.map_height_px))
         for y in range(VIEWPORT_HEIGHT + 1):
             pygame.draw.line(self.screen, COLOR_GRID, (0, y * CELL_SIZE), (self.map_width_px, y * CELL_SIZE))
+
+        # Draw distance indicator from selected unit to mouse hover cell
+        if self.selected_unit and self.mouse_map_cell:
+            mx_cell, my_cell = self.mouse_map_cell
+            dist = self.selected_unit.distance_to(mx_cell, my_cell)
+            # Only show if hovering over a different cell
+            if (mx_cell, my_cell) != (self.selected_unit.x, self.selected_unit.y):
+                hover_px = (mx_cell - self.viewport_x) * CELL_SIZE
+                hover_py = (my_cell - self.viewport_y) * CELL_SIZE
+                if 0 <= hover_px < self.map_width_px and 0 <= hover_py < self.map_height_px:
+                    # Draw distance text with background for readability
+                    dist_text = self.font_small.render(str(dist), True, (255, 255, 0))
+                    text_rect = dist_text.get_rect(center=(hover_px + CELL_SIZE // 2, hover_py + CELL_SIZE // 2))
+                    bg_rect = text_rect.inflate(8, 4)
+                    pygame.draw.rect(self.screen, (0, 0, 0), bg_rect)
+                    pygame.draw.rect(self.screen, (255, 255, 0), bg_rect, 1)
+                    self.screen.blit(dist_text, text_rect)
 
     def _draw_sidebar(self):
         """Draw the sidebar with game information."""

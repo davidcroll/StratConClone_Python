@@ -223,11 +223,24 @@ class GameUI:
                 return
 
             if right_click:
-                # Right click - move selected unit to this location
-                if self.selected_unit and self.selected_unit.moves_left > 0:
-                    self.selected_unit.move_to_x = cell_x
-                    self.selected_unit.move_to_y = cell_y
-                    self.game_message = f"Moving {self.selected_unit.type.name} to ({cell_x},{cell_y})"
+                # Right click - move selected unit or disembark cargo
+                if self.selected_unit:
+                    # Check if selected unit is a transport/carrier with cargo
+                    # and the target is adjacent - if so, disembark
+                    if (self.selected_unit.has_cargo()
+                            and max(abs(cell_x - self.selected_unit.x),
+                                    abs(cell_y - self.selected_unit.y)) == 1):
+                        disembarked = self.game.disembark_cargo(
+                            self.selected_unit, cell_x, cell_y
+                        )
+                        if disembarked:
+                            self.game_message = f"{disembarked.type.name} disembarked at ({cell_x},{cell_y})"
+                            return
+                    # Normal move order
+                    if self.selected_unit.moves_left > 0:
+                        self.selected_unit.move_to_x = cell_x
+                        self.selected_unit.move_to_y = cell_y
+                        self.game_message = f"Moving {self.selected_unit.type.name} to ({cell_x},{cell_y})"
             else:
                 # Left click - select unit or city
                 self._select_at(cell_x, cell_y)
@@ -521,6 +534,17 @@ class GameUI:
                     if draw_unit.has_cargo():
                         text = self.font_small.render(str(draw_unit.cargo_count()), True, (0, 255, 0))
                         self.screen.blit(text, (px + 2, py + 2))
+
+                    # Draw city outline behind unit (so you can see if unit is on a city)
+                    if city:
+                        if city.player_id == PLAYER_1:
+                            city_color = COLOR_P1
+                        elif city.player_id == PLAYER_2:
+                            city_color = COLOR_P2
+                        else:
+                            city_color = COLOR_NEUTRAL
+                        # Draw a thick border in the city owner's color
+                        pygame.draw.rect(self.screen, city_color, (px + 1, py + 1, CELL_SIZE - 2, CELL_SIZE - 2), 3)
 
                     # Draw red triangle for player units with moves left
                     if (draw_unit.player_id == self.game.human_player_id

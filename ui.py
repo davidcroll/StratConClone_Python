@@ -84,6 +84,9 @@ class GameUI:
         # Mouse position on map (cell coordinates), None if outside map
         self.mouse_map_cell = None
 
+        # Prevent consecutive auto-end turns (reset on player interaction)
+        self.auto_ended = False
+
     def _load_sprites(self):
         """Load all sprite images."""
         sprite_names = ["sea", "land", "city0", "city1", "city2"]
@@ -136,9 +139,11 @@ class GameUI:
                 self.running = False
 
             elif event.type == pygame.KEYDOWN:
+                self.auto_ended = False  # Reset on player interaction
                 self._handle_key(event.key, event.mod)
 
             elif event.type == pygame.MOUSEBUTTONDOWN:
+                self.auto_ended = False  # Reset on player interaction
                 if event.button == 1:  # Left click
                     self._handle_click(event.pos, False)
                 elif event.button == 3:  # Right click
@@ -459,15 +464,19 @@ class GameUI:
             self.game_over = True
             return
 
-        # Auto-end turn if no units have moves left (but don't auto-end if all units are asleep)
-        if self.game.state == STATE_PLAYING and not self.game_over:
-            units_with_moves = self.game.get_player_units_with_moves(player_id)
-            if not units_with_moves:
-                # Check if there are any awake units at all (to avoid infinite loop when all asleep)
-                all_units = self.game.unit_list.get_player_units(player_id)
-                awake_units = [u for u in all_units if u.is_alive() and not u.is_asleep() and not u.is_cargo()]
-                if awake_units:
-                    self.game_message = "No moves left. Ending turn automatically..."
+        # Auto-end turn when all units are sleeping or have no moves left.
+        # Use auto_ended flag to prevent infinite loops when all units stay asleep.
+        if (self.game.state == STATE_PLAYING and not self.game_over
+                and not self.auto_ended):
+            all_units = self.game.unit_list.get_player_units(player_id)
+            active_units = [u for u in all_units
+                            if u.is_alive() and not u.is_cargo()]
+            if active_units:
+                units_with_moves = self.game.get_player_units_with_moves(player_id)
+                # Auto-end if no units have moves (all asleep or all moved)
+                if not units_with_moves:
+                    self.auto_ended = True
+                    self.game_message = "All units done. Ending turn automatically..."
                     self._end_turn()
 
     def _draw(self):

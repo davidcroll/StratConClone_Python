@@ -279,44 +279,36 @@ class GameUI:
     def _select_at(self, cell_x, cell_y):
         """Select a unit or city at the given position.
 
-        When both a unit and a city are present, repeated clicks cycle
-        through all selectable entities at the cell.
+        When a unit is on a city, both the unit info and the city
+        production menu are shown simultaneously.
         """
         player_id = self.game.human_player_id
 
-        # Build list of all selectable entities at this cell
-        selectables = []
-
-        # Player units (not cargo)
+        # Check for player units first
         units = self.game.unit_list.get_player_units_at(player_id, cell_x, cell_y)
-        selectables.extend([u for u in units if not u.is_cargo()])
+        visible_units = [u for u in units if not u.is_cargo()]
 
-        # City
+        # Check for city at this position
         city = self.game.city_list.get_city_at(cell_x, cell_y)
+
+        if visible_units:
+            # Cycle through units if multiple on same cell
+            if self.selected_unit and self.selected_unit in visible_units:
+                idx = visible_units.index(self.selected_unit)
+                self.selected_unit = visible_units[(idx + 1) % len(visible_units)]
+            else:
+                self.selected_unit = visible_units[0]
+            # Also select the city if the unit is on one
+            self.selected_city = city
+            self.game_message = self.selected_unit.get_display_info()
+            return
+
         if city:
-            selectables.append(city)
-
-        if selectables:
-            # Find current selection in the list
-            current = self.selected_unit or self.selected_city
-            if current and current in selectables:
-                idx = selectables.index(current)
-                next_sel = selectables[(idx + 1) % len(selectables)]
-            else:
-                next_sel = selectables[0]
-
-            if hasattr(next_sel, 'get_display_info'):
-                # It's a unit
-                self.selected_unit = next_sel
-                self.selected_city = None
-                self.game_message = next_sel.get_display_info()
-            else:
-                # It's a city
-                self.selected_city = next_sel
-                self.selected_unit = None
-                prod = next_sel.get_production_name()
-                days = next_sel.production_days_left
-                self.game_message = f"{next_sel.get_status_string()} city at ({cell_x},{cell_y}) - Producing: {prod} ({days}d)"
+            self.selected_city = city
+            self.selected_unit = None
+            prod = city.get_production_name()
+            days = city.production_days_left
+            self.game_message = f"{city.get_status_string()} city at ({cell_x},{cell_y}) - Producing: {prod} ({days}d)"
             return
 
         # Check for visible enemy units
@@ -347,9 +339,12 @@ class GameUI:
                                           MAP_WIDTH - VIEWPORT_WIDTH))
             self.viewport_y = max(0, min(self.selected_unit.y - VIEWPORT_HEIGHT // 2,
                                           MAP_HEIGHT - VIEWPORT_HEIGHT))
+            # Also select city if unit is on one
+            self.selected_city = self.game.city_list.get_city_at(self.selected_unit.x, self.selected_unit.y)
             self.game_message = self.selected_unit.get_display_info()
         else:
             self.selected_unit = None
+            self.selected_city = None
             self.game_message = "No units with moves left."
 
     def _end_turn(self):
@@ -408,8 +403,11 @@ class GameUI:
                 if unit is self.selected_unit:
                     if unit.is_alive():
                         self.game_message = unit.get_display_info()
+                        # Update selected_city based on unit's new position
+                        self.selected_city = self.game.city_list.get_city_at(unit.x, unit.y)
                     else:
                         self.selected_unit = None
+                        self.selected_city = None
                         self.game_message = "Unit destroyed!"
 
         # Auto-advance: if selected unit has no moves left, select next unit

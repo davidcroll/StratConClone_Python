@@ -22,12 +22,13 @@ from ai import AI
 class Game:
     """Main game state and logic."""
 
-    def __init__(self, seed=None, ai_difficulty=5, human_player=1):
+    def __init__(self, seed=None, ai_difficulty=5, human_player=1, game_mode="classic"):
         self.seed = seed
         self.rng = random.Random(seed)
         self.day_number = 1
         self.state = STATE_SETUP
         self.winner = None
+        self.game_mode = game_mode  # "classic" (3.01) or "4.0"
         self.message_log = []
         self.current_player_id = PLAYER_1
         self.human_player_id = human_player
@@ -641,13 +642,19 @@ class Game:
 
             # Check if in fog
             if player.is_fogged(unit.x, unit.y):
-                # Submarines are hidden unless adjacent to a destroyer
                 if unit.is_submarine():
-                    # Check if any friendly destroyer is adjacent
                     detected = False
                     for friendly in self.unit_list.get_player_units(player_id):
-                        if friendly.is_destroyer():
-                            if max(abs(friendly.x - unit.x), abs(friendly.y - unit.y)) <= 1:
+                        dist = max(abs(friendly.x - unit.x), abs(friendly.y - unit.y))
+                        if dist > 1:
+                            continue
+                        if self.game_mode == "classic":
+                            # Classic 3.01: any adjacent unit detects submarines
+                            detected = True
+                            break
+                        else:
+                            # 4.0: only destroyers detect submarines
+                            if friendly.is_destroyer():
                                 detected = True
                                 break
                     if not detected:
